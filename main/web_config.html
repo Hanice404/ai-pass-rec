@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>AI Pass REC · 网页配置</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #0b0c10; color: #e7e7ea; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 18px 16px 40px; }
+  h1 { font-size: 19px; margin: 6px 0 2px; }
+  .sub { color: #8b93a1; font-size: 12.5px; margin-bottom: 14px; }
+  .card { background: #121419; border: 1px solid #242833; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 0; }
+  .chip { display: inline-block; font-size: 12.5px; padding: 2px 8px; border-radius: 7px; background: #1c2433; color: #9cc4ff; margin: 0 6px 6px 0; }
+  .chip.ok { background: #1e2a20; color: #9be28f; }
+  .chip.bad { background: #2a1513; color: #ff8a80; }
+  label { display: block; font-size: 13px; color: #c9ced6; margin: 2px 0 6px; }
+  input[type=text] { width: 100%; background: #0e1015; color: #e7e7ea; border: 1px solid #2e323c; border-radius: 9px; padding: 10px 11px; font-size: 14px; }
+  input[type=text]:focus { outline: none; border-color: #3b6fb8; }
+  button { background: #1c1e26; color: #e7e7ea; border: 1px solid #2e323c; border-radius: 9px; padding: 9px 14px; font-size: 13.5px; cursor: pointer; }
+  button:hover { border-color: #4b5563; background: #232733; }
+  button.primary { background: #1f6feb; border-color: #2f81f7; }
+  button.primary:hover { background: #2b7bf3; }
+  button:disabled { opacity: .55; cursor: default; }
+  .hint { color: #8b93a1; font-size: 12.5px; line-height: 1.75; }
+  .res { margin-top: 10px; font-size: 13px; line-height: 1.7; min-height: 22px; word-break: break-all; }
+  .res.ok { color: #9be28f; }
+  .res.bad { color: #ff8a80; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI Pass REC · 网页配置</h1>
+  <div class="sub">设备网页配置：设置服务端地址、验证服务端通信状态</div>
+
+  <div class="card">
+    <div>
+      <span class="chip" id="chipIp">设备 IP：…</span>
+      <span class="chip" id="chipWifi">Wi-Fi：…</span>
+      <span class="chip" id="chipWs">服务端连接：…</span>
+    </div>
+    <div class="hint" style="margin-top: 6px">同一 Wi-Fi 下的手机/电脑打开本页即可配置。保存后设备会自动重启并连接新的服务端地址。</div>
+  </div>
+
+  <div class="card">
+    <label for="uri">服务端地址（WebSocket，如 ws://192.168.1.20:8765/audio）</label>
+    <input id="uri" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="ws://192.168.1.20:8765/audio">
+    <div class="row">
+      <button id="btnTest" onclick="testConn()">测试服务端通信</button>
+      <button class="primary" id="btnSave" onclick="saveCfg()">保存并重启</button>
+      <button onclick="loadCfg()">刷新</button>
+    </div>
+    <div class="res" id="res"></div>
+  </div>
+
+  <div class="card hint">
+    说明：服务端需要运行本项目的 Docker 容器（<b>ai-pass-recorder</b>，默认 WebSocket 端口 8765、路径 /audio）。<br>
+    地址留空保存 = 恢复固件内置默认地址。保存后设备约 1 秒后重启；重启后按新地址连接录音服务器。
+  </div>
+</div>
+
+<script>
+function $(id) { return document.getElementById(id); }
+function setRes(msg, cls) { var e = $('res'); e.textContent = msg; e.className = 'res' + (cls ? ' ' + cls : ''); }
+function setChips(j) {
+  $('chipIp').textContent = '设备 IP：' + (j.ip || '未连接');
+  $('chipIp').className = 'chip' + (j.ip ? ' ok' : ' bad');
+  $('chipWifi').textContent = 'Wi-Fi：' + (j.sta_connected ? '已连接' : '未连接');
+  $('chipWifi').className = 'chip' + (j.sta_connected ? ' ok' : ' bad');
+  $('chipWs').textContent = '服务端连接：' + (j.ws_connected ? '已连接' : '未连接');
+  $('chipWs').className = 'chip' + (j.ws_connected ? ' ok' : ' bad');
+}
+async function fetchCfg() {
+  var r = await fetch('/api/cfg', { cache: 'no-store' });
+  var j = await r.json();
+  if (!j.ok) throw new Error(j.error || '读取失败');
+  setChips(j);
+  return j;
+}
+async function loadCfg() {
+  try { var j = await fetchCfg(); $('uri').value = j.ws_uri || ''; }
+  catch (e) { setRes('读取配置失败：' + e.message, 'bad'); }
+}
+async function testConn() {
+  var btn = $('btnTest'); btn.disabled = true; setRes('正在测试服务端通信…', '');
+  try {
+    var r = await fetch('/api/cfg/test', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ws_uri: $('uri').value.trim() }) });
+    var j = await r.json();
+    if (!j.ok) throw new Error(j.error || '测试失败');
+    var s = j.reachable ? ('✓ 服务端可达：' + j.target + '（' + j.ms + ' ms）')
+                        : ('✗ 服务端不可达：' + j.target + (j.error ? '（' + j.error + '）' : ''));
+    s += ' · 设备当前 WebSocket：' + (j.ws_connected ? '已连接' : '未连接');
+    setRes(s, j.reachable ? 'ok' : 'bad');
+  } catch (e) { setRes('测试失败：' + e.message, 'bad'); }
+  finally { btn.disabled = false; }
+}
+async function saveCfg() {
+  if (!confirm('确认保存服务端地址并重启设备？')) return;
+  var btn = $('btnSave'); btn.disabled = true; setRes('正在保存…', '');
+  try {
+    var r = await fetch('/api/cfg/save', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ws_uri: $('uri').value.trim() }) });
+    var j = await r.json();
+    if (!j.ok) throw new Error(j.error || '保存失败');
+    setRes(j.message || '已保存，设备即将重启', 'ok');
+  } catch (e) { setRes('保存失败：' + e.message, 'bad'); btn.disabled = false; }
+}
+loadCfg();
+setInterval(function () { fetchCfg().catch(function () {}); }, 5000);
+</script>
+</body>
+</html>

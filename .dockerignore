@@ -1,0 +1,23 @@
+# 构建上下文只需要服务端两个 py 文件
+.git
+.github
+.agents
+skills
+assets
+docs
+components
+main
+tests
+firmware
+recordings
+config
+build
+build-*
+managed_components
+tools/*
+!tools/recorder_server.py
+!tools/recorder_admin.py
+*.md
+*.bin
+*.elf
+*.map

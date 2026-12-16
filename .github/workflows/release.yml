@@ -1,0 +1,89 @@
+name: Release firmware & container image
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # 打 tag 时：创建 GitHub Release，并上传 firmware/ 下的固件与校验和
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          name: AI Pass REC ${{ github.ref_name }}
+          body: |
+            ## AI Pass REC ${{ github.ref_name }}
+
+            实时联网录音机固件 + 自托管转写/提炼服务。
+
+            ### 固件（ESP32-C3 / AI Passport）
+            - 首次/救砖：`AI-Pass-REC-full.bin` 烧到 `0x0`（合并镜像：bootloader + 分区表 + 应用）
+            - 仅更新应用：`AI-Pass-REC.bin` 烧到 `0x10000`（保留 NVS 中的 Wi-Fi 与配置）
+            - 默认服务端地址为占位 `ws://192.168.1.20:8765/audio`，请用设备网页配置改成你的服务器
+            - 不含 Wi-Fi 密码 / API KEY；校验和见 `SHA256SUMS`
+
+            ### 容器镜像
+            - `ghcr.io/hanice404/ai-pass-rec:${{ github.ref_name }}`、`ghcr.io/hanice404/ai-pass-rec:latest`
+            - 端口 `8765`（设备 WebSocket 上传）/ `8766`（管理页面）
+
+            ### 快速开始
+            ```bash
+            docker run -d --name ai-pass-rec --restart unless-stopped \
+              -p 8765:8765 -p 8766:8766 \
+              -v "$PWD/recordings:/data/recordings" -v "$PWD/config:/data/config" \
+              ghcr.io/hanice404/ai-pass-rec:latest
+            ```
+            打开 `http://<服务器IP>:8766/` → ⚙ 配置填写转写 KEY 与大模型信息；设备网页配置填 `ws://<服务器IP>:8765/audio`。
+
+            详细说明见仓库 README。
+          files: |
+            firmware/AI-Pass-REC-full.bin
+            firmware/AI-Pass-REC.bin
+            firmware/SHA256SUMS
+          fail_on_unmatched_files: true
+          generate_release_notes: false
+
+  # 每次 tag / 手动触发：构建并推送服务端镜像到 GHCR
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Login to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Docker metadata (tags & labels)
+        id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ghcr.io/hanice404/ai-pass-rec
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+      - name: Build and push image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

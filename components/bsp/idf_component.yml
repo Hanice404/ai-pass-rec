@@ -1,0 +1,10 @@
+dependencies:
+  idf: ">=5.5.3,<5.6.0"
+  # 钉死 9.5.0:仓库基线锁定的 LVGL 版本(文档与字库流程按 9.5.0 编写)。
+  # 写成 ^9.5.0 时重新解析会被解到 9.6.0~1,会改动整个基线。
+  lvgl/lvgl: "9.5.0"
+  # 传递依赖钉回基线锁的版本,避免只为加一个 WebSocket 组件就升级构建辅助组件。
+  espressif/cmake_utilities: "1.1.1"
+  espressif/esp_lvgl_port: "2.9.0"
+  espressif/button: "4.2.0"
+  espressif/esp_codec_dev: "1.6.2"

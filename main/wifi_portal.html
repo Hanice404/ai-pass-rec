@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Pass REC 配网</title>
+<style>
+  * { -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+         background: #0f1115; color: #e7e7ea; }
+  .wrap { max-width: 430px; margin: 0 auto; padding: 18px 16px 44px; }
+  h1 { font-size: 20px; margin: 6px 0 6px; }
+  .sub { font-size: 12px; color: #9a9aa5; line-height: 1.6; margin-bottom: 14px; }
+  .card { background: #1b1e26; border: 1px solid #2b2f3a; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: #9a9aa5; margin: 12px 0 6px; }
+  input { width: 100%; box-sizing: border-box; background: #0f1115; border: 1px solid #333845;
+          color: #fff; border-radius: 8px; padding: 11px 10px; font-size: 15px; outline: none; }
+  input:focus { border-color: #22c55e; }
+  button { width: 100%; border: 0; border-radius: 8px; padding: 12px; font-size: 15px;
+           font-weight: 600; cursor: pointer; margin-top: 12px; }
+  button:disabled { opacity: .5; }
+  #scanBtn { background: #2b2f3a; color: #e7e7ea; margin-top: 0; }
+  #saveBtn { background: #22c55e; color: #06210f; }
+  #msg { margin-top: 10px; font-size: 13px; line-height: 1.5; min-height: 18px; overflow-wrap: anywhere; }
+  .err { color: #f87171; }
+  .ok { color: #4ade80; }
+  #list { margin-top: 8px; }
+  .net { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+         padding: 11px 8px; border-bottom: 1px solid #2b2f3a; cursor: pointer; border-radius: 6px; }
+  .net:last-child { border-bottom: 0; }
+  .net:active { background: #232733; }
+  .net.sel { background: #232733; }
+  .net .s { font-size: 14px; overflow-wrap: anywhere; }
+  .net .r { font-size: 11px; color: #9a9aa5; white-space: nowrap; }
+  .empty { padding: 10px 8px; font-size: 13px; color: #9a9aa5; }
+  .hint { font-size: 12px; color: #9a9aa5; line-height: 1.7; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AI Pass REC 配网</h1>
+  <div class="sub">设备热点：<b>AI Pass REC</b>（开放，无密码）<br>配网地址：http://192.168.4.1/</div>
+
+  <div class="card">
+    <button id="scanBtn" type="button" onclick="scan()">搜索 SSID</button>
+    <div id="list"></div>
+  </div>
+
+  <div class="card">
+    <label for="ssid">SSID（Wi-Fi 名称）</label>
+    <input id="ssid" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"
+           placeholder="点击上方列表选择，或手动输入">
+    <label for="pass">密码</label>
+    <input id="pass" type="password" maxlength="64" autocomplete="off"
+           placeholder="开放网络留空">
+    <button id="saveBtn" type="button" onclick="save()">保存 SSID 并连接</button>
+    <div id="msg"></div>
+    <div class="hint">保存后设备会自动重启并连接该 Wi-Fi，热点“AI Pass REC”随之关闭。设备仅支持 2.4 GHz Wi-Fi。<br>以后需要换网络：在设备待机页面长按“下”键约 1.5 秒，热点会重新出现。</div>
+  </div>
+</div>
+
+<script>
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+async function scan() {
+  var list = document.getElementById('list');
+  var msg = document.getElementById('msg');
+  var btn = document.getElementById('scanBtn');
+  btn.disabled = true;
+  msg.className = ''; msg.textContent = '';
+  list.innerHTML = '<div class="empty">正在搜索附近的 Wi-Fi…（约 3 秒）</div>';
+  try {
+    var r = await fetch('/scan', {cache: 'no-store'});
+    var j = await r.json();
+    if (!j.ok) {
+      list.innerHTML = '';
+      msg.className = 'err'; msg.textContent = '搜索失败，请再试一次';
+      return;
+    }
+    if (!j.networks || !j.networks.length) {
+      list.innerHTML = '<div class="empty">没有搜索到 Wi-Fi，请靠近路由器后重试</div>';
+      return;
+    }
+    list.innerHTML = '';
+    j.networks.forEach(function (n) {
+      var d = document.createElement('div');
+      d.className = 'net';
+      d.innerHTML = '<span class="s">' + esc(n.ssid) + '</span><span class="r">' + esc(n.rssi) +
+                    ' dBm · ' + (n.secure ? '加密' : '开放') + '</span>';
+      d.onclick = function () {
+        document.getElementById('ssid').value = n.ssid;
+        var items = list.querySelectorAll('.net');
+        for (var k = 0; k < items.length; k++) items[k].classList.remove('sel');
+        d.classList.add('sel');
+        var p = document.getElementById('pass');
+        if (n.secure) p.focus(); else p.value = '';
+      };
+      list.appendChild(d);
+    });
+  } catch (e) {
+    list.innerHTML = '';
+    msg.className = 'err'; msg.textContent = '搜索请求失败，请重试';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function save() {
+  var ssid = document.getElementById('ssid').value.trim();
+  var pass = document.getElementById('pass').value;
+  var msg = document.getElementById('msg');
+  var btn = document.getElementById('saveBtn');
+  if (!ssid) {
+    msg.className = 'err'; msg.textContent = '请先搜索并选择 SSID，或手动填写';
+    return;
+  }
+  btn.disabled = true;
+  msg.className = ''; msg.textContent = '正在保存…';
+  try {
+    var r = await fetch('/save', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ssid: ssid, password: pass})
+    });
+    var j = await r.json();
+    if (j.ok) {
+      msg.className = 'ok';
+      msg.textContent = '保存成功！设备正在重启并连接“' + ssid + '”，热点稍后会关闭。请把手机/电脑切回该 Wi-Fi。';
+    } else {
+      msg.className = 'err';
+      msg.textContent = '保存失败：' + (j.error || '未知错误');
+      btn.disabled = false;
+    }
+  } catch (e) {
+    msg.className = 'err';
+    msg.textContent = '请求失败：' + e;
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>

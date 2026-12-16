@@ -1,0 +1,77 @@
+# AI Passport 录音接收端 + 管理后台的 Docker 部署模板。
+#
+# 用法(在服务器上, 与本目录的 recorder_server.py / recorder_admin.py 放在同一目录,
+# 例如 /opt/ai-pass-rec):
+#   mkdir -p /opt/ai-pass-rec/recordings /opt/ai-pass-rec/config
+#   cp recorder_server.py recorder_admin.py docker-compose.recorder.yml /opt/ai-pass-rec/
+#   cd /opt/ai-pass-rec && mv docker-compose.recorder.yml docker-compose.yml
+#   # 运行配置(转写 KEY/模型、大模型 base/KEY/模型)推荐在管理页“⚙ 配置”里改:
+#   #   http://<服务器IP>:8766/   → 保存到 ./config/config.json(权限 600, 不进仓库),
+#   #   立即生效且容器重启后保留。首次启动若 config.json 不存在, 可用 .env 的值作默认:
+#   #   SILICONFLOW_API_KEY=sk-xxxx                      # 转写 KEY(默认值, 可选)
+#   #   LLM_API_KEY=xxxx                                 # 大模型 KEY(默认值, 可选)
+#   #   LLM_API_BASE=https://api.siliconflow.cn/v1        # 大模型地址(默认值, 可选)
+#   #   LLM_MODEL=Qwen/Qwen3.5-9B                 # 大模型模型 ID(默认值, 可选)
+#   #   （ASR_URL / ASR_MODEL 同理可作默认值）
+#   docker compose up -d
+#
+# - 容器: python:3.12-alpine, 纯标准库, 无第三方依赖, ~60 MB 内存
+# - 端口: 8765/TCP = 设备 WebSocket 录音上传 (路径 /audio)
+#         8766/TCP = 管理页面 http://<服务器IP>:8766/ (文件管理 + 一键提炼 + ⚙ 配置)
+# - 录音: WAV 写到挂载的 ./recordings/(宿主机目录), 每段录音结束生成一个
+#   日期_时间.wav(如 20261216_205530.wav, 会话开始时刻的本地时间)
+# - 转写: 配置了转写 KEY 时, 每段 WAV 写完后在后台调用转写接口, 生成同名 .md
+#   (如 20261216_205530.md); 不阻塞 FIN_ACK; 失败只记日志(不重试覆盖已有 wav)
+# - 提炼: 管理页面“一键提炼”调用大模型 /chat/completions, 生成
+#   <日期_时间>.summary.md(摘要/主要内容/待办事项/关键信息/疑问与风险)
+# - 配置: ./config/config.json(容器内 CONFIG_PATH=/data/config/config.json)存
+#   转写 KEY/模型 与 大模型 base/KEY/模型; 管理页可改, 立即生效; 环境变量只是默认值
+# - TZ=CST-8: 容器内本地时间为北京时间(UTC+8); 不设置则按 UTC 命名
+# - 设备端把 main/app_config.h 的 APP_WS_URI 配成 ws://<服务器IP>:8765/audio
+# - 重启策略: unless-stopped(服务器重启后自动拉起)
+# - 管理页面默认只在局域网暴露、无登录; 如需口令可自行在防火墙/反向代理层加认证
+services:
+  recorder:
+    image: python:3.12-alpine
+    container_name: ai-pass-recorder
+    restart: unless-stopped
+    environment:
+      TZ: CST-8
+      # 运行配置路径(网页“配置”面板保存到这里; 目录挂载 ./config)
+      CONFIG_PATH: /data/config/config.json
+      # 以下环境变量仅作初始默认值(config.json 里的值优先; 网页可改)
+      SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:-}
+      ASR_URL: ${ASR_URL:-https://api.siliconflow.cn/v1/audio/transcriptions}
+      ASR_MODEL: ${ASR_MODEL:-FunAudioLLM/SenseVoiceSmall}
+      LLM_API_BASE: ${LLM_API_BASE:-https://api.siliconflow.cn/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-Qwen/Qwen3.5-9B}
+      # 自动转写/自动提炼开关的初始默认值(网页“配置”里的开关优先, 存 config.json)
+      AUTO_ASR: ${AUTO_ASR:-1}
+      AUTO_SUMMARIZE: ${AUTO_SUMMARIZE:-0}
+      # 管理后台端口
+      ADMIN_PORT: "8766"
+    working_dir: /app
+    command:
+      - python
+      - -u
+      - /app/recorder_server.py
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8765"
+      - --out
+      - /data/recordings
+    volumes:
+      - ./recorder_server.py:/app/recorder_server.py:ro
+      - ./recorder_admin.py:/app/recorder_admin.py:ro
+      - ./recordings:/data/recordings
+      - ./config:/data/config
+    ports:
+      - "8765:8765"
+      - "8766:8766"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -1,0 +1,42 @@
+# AI Pass REC 服务端一键部署（使用 GitHub Container Registry 上的已发布镜像）
+#
+# 用法：
+#   cp .env.example .env    # 可选：填默认 KEY；也可以留空，启动后在管理页「⚙ 配置」里填写
+#   docker compose up -d
+#
+# 管理页面：http://<服务器IP>:8766/
+# 设备上传：ws://<服务器IP>:8765/audio
+# 数据目录：./recordings（wav / md / summary.md）、./config（config.json，保存配置）
+#
+# 说明：
+# - 运行配置(转写 KEY/模型、大模型 base/KEY/模型、自动转写/自动提炼开关)推荐在管理页里改，
+#   保存在 ./config/config.json（权限 600，不进仓库）；下面的环境变量只是首次启动的默认值。
+# - 管理页默认只在局域网暴露、无登录；如需公网访问请自行加反向代理/防火墙认证。
+services:
+  recorder:
+    image: ghcr.io/hanice404/ai-pass-rec:${AI_PASS_REC_TAG:-latest}
+    container_name: ai-pass-rec
+    restart: unless-stopped
+    environment:
+      TZ: CST-8
+      CONFIG_PATH: /data/config/config.json
+      # 以下仅作初始默认值（config.json 里的值优先；网页「⚙ 配置」可改）
+      SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:-}
+      ASR_URL: ${ASR_URL:-https://api.siliconflow.cn/v1/audio/transcriptions}
+      ASR_MODEL: ${ASR_MODEL:-FunAudioLLM/SenseVoiceSmall}
+      LLM_API_BASE: ${LLM_API_BASE:-https://api.siliconflow.cn/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-Qwen/Qwen3.5-9B}
+      AUTO_ASR: ${AUTO_ASR:-1}
+      AUTO_SUMMARIZE: ${AUTO_SUMMARIZE:-0}
+    volumes:
+      - ./recordings:/data/recordings
+      - ./config:/data/config
+    ports:
+      - "8765:8765"
+      - "8766:8766"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

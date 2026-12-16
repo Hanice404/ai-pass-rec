@@ -1,0 +1,28 @@
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+.vscode/
+.idea/
+
+# 录音机本机配置:含 Wi-Fi 密码与服务器地址,不要提交(模板见 app_config.example.h)
+main/app_config.h
+# 参考服务器(tools/recorder_server.py)的默认落盘目录
+recordings/
+# 参考服务器的语音转文字 key(服务器上 /opt/ai-pass-rec/.env 或本机 tools/.env; 不要提交)
+.env
+tools/.env
+
+# Generated repository-local links; canonical skill sources live in skills/.
+/.agents/skills/passport-develop
+/.agents/skills/passport-setup
+/.agents/skills/passport-build
+/.agents/skills/passport-device-test
+/.agents/skills/passport-debug
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 服务端运行期配置(含 KEY, 网页“配置”保存位置)
+config/

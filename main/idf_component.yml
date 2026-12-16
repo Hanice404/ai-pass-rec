@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=5.5.3,<5.6.0"
+  # 官方 WebSocket 客户端组件(设备 <-> 参考服务器 / 自建服务器)。
+  # 版本会被 dependencies.lock 锁定,不要手改 generated 目录。
+  espressif/esp_websocket_client: "^1.6.0"
