@@ -29,6 +29,12 @@ python -m esptool --chip esp32c3 -p <PORT> -b 460800 write_flash 0x10000 AI-Pass
 - The firmware embeds no Wi-Fi password and no API key; recordings go only to the server you configure.
 - Version v1.0.0 (see `main/app_recorder_text.h`).
 
+## Screenshots (real device, 240x320)
+
+| Home (standby) | Settings |
+| --- | --- |
+| ![Home](../docs/images/firmware-home.png) | ![Settings](../docs/images/firmware-settings.png) |
+
 ## SHA256
 
 ```

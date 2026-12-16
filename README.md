@@ -8,6 +8,12 @@
 
 ![管理页 · 黑色主题](docs/images/admin-dark.png)
 
+**设备端界面（真机 240×320 截图）：**
+
+| 首页（待机） | 设置页 |
+| --- | --- |
+| ![固件首页](docs/images/firmware-home.png) | ![固件设置页](docs/images/firmware-settings.png) |
+
 ## 功能特性
 
 ### 固件（设备端）

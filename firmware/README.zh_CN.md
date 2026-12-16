@@ -25,6 +25,12 @@ python -m esptool --chip esp32c3 -p <串口> -b 460800 write_flash 0x10000 AI-Pa
 - 本固件不含任何 Wi-Fi 密码或 API KEY；录音内容只发送到你自己配置的服务端。
 - 版本 v1.0.0（`main/app_recorder_text.h`）。
 
+## 界面截图（真机 240×320）
+
+| 首页（待机） | 设置页 |
+| --- | --- |
+| ![首页](../docs/images/firmware-home.png) | ![设置页](../docs/images/firmware-settings.png) |
+
 ## SHA256
 
 ```
